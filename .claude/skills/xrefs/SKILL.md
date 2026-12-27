@@ -20,13 +20,13 @@ Install with `cargo install --path .` from the repo root, or run directly via `c
 
 | Format | Architectures (fully scanned) |
 |--------|-------------------------------|
-| ELF | x86-64, AArch64 |
-| Mach-O (single-arch) | x86-64, ARM64 |
-| PE / COFF | x86-64, ARM64 |
+| ELF | x86-64, AArch64, ARM32 (A32/Thumb-2) |
+| Mach-O (single-arch) | x86-64, ARM64, ARM32 |
+| PE / COFF | x86-64, ARM64, ARM32 |
 | Apple dyld shared cache | arm64, arm64e, x86_64, x86_64h |
 | Raw flat binary | treated as single executable segment at VA 0 |
 
-x86-32 and ARM32 are parsed and loaded but not yet scanned.
+x86-32 is parsed and loaded but not yet scanned.
 **Fat/universal Mach-O**: run `lipo -extract <arch> input output` first.
 
 ## Quick reference
@@ -43,7 +43,10 @@ xr [OPTIONS] <BINARY>
   --ref-start VA          Keep only xrefs whose target >= VA
   --ref-end   VA          Keep only xrefs whose target <  VA
   --start VA / --end VA   Restrict scan to source addresses in [VA, VA)
+  --min-ref-va VA         Drop xrefs whose target < VA (default: binary min VA; 0 disables)
   --base VA               Override PIE ELF load base (default 0x400000)
+  --arm32-mode auto|thumb|arm
+                          ARM32 decode mode override (default: auto)
   --limit N               Cap output at N results
   -j N                    Worker threads (0 = all CPUs)
   --rust                  Extract Rust string literals from data_ptr xrefs
@@ -173,7 +176,8 @@ xr binary -k call -f jsonl \
 Note: `from` and `to` in JSONL output are decimal integers. To get hex:
 ```bash
 xr binary -k call -f jsonl \
-  | jq -r '"0x" + (.from | tostring | ltrimstr("0x")) + " -> 0x" + (.to | tostring | ltrimstr("0x"))'
+  | jq -r '"\(.from) \(.to)"' \
+  | awk '{printf "0x%x -> 0x%x\n", $1, $2}'
 ```
 
 Or use text format for human-readable hex output.
