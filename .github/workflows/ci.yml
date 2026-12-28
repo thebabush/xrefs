@@ -39,15 +39,9 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       # Cross-build for macOS from Linux: checks that it compiles and links.
-      - name: Install zig
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
-
       - name: Install cargo-zigbuild
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-zigbuild
+        timeout-minutes: 5
+        run: pip install --break-system-packages cargo-zigbuild==0.25.1 ziglang==0.17.1
 
       - name: Cross-build (aarch64-apple-darwin)
         run: cargo zigbuild --workspace --all-targets --target aarch64-apple-darwin
