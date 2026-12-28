@@ -14,6 +14,7 @@ pub(super) fn parse_macho(
     bss_bufs: &mut Vec<Box<[u8]>>,
 ) -> Result<ParseResult> {
     use goblin::mach::constants::cputype::*;
+    use goblin::mach::constants::{S_ATTR_PURE_INSTRUCTIONS, S_ATTR_SOME_INSTRUCTIONS};
     let arch = match macho.header.cputype() {
         CPU_TYPE_X86_64 => Arch::X86_64,
         CPU_TYPE_ARM64 => Arch::Arm64,
@@ -45,11 +46,15 @@ pub(super) fn parse_macho(
             if size == 0 {
                 continue;
             }
-            let exec = seg.initprot & goblin::mach::constants::VM_PROT_EXECUTE != 0;
+            let segment_exec = seg.initprot & goblin::mach::constants::VM_PROT_EXECUTE != 0;
+            // __TEXT also contains literal data. Classify each section by
+            // its instruction attributes as well as the segment protection.
+            let exec = segment_exec
+                && sect.flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS) != 0;
             let read = seg.initprot & goblin::mach::constants::VM_PROT_READ != 0;
             let write = seg.initprot & goblin::mach::constants::VM_PROT_WRITE != 0;
             let full_name = format!("{seg_name},{sect_name}");
-            let byte_scannable = !exec && !NO_SCAN_SECTIONS.iter().any(|&n| n == full_name);
+            let byte_scannable = !segment_exec && !NO_SCAN_SECTIONS.iter().any(|&n| n == full_name);
 
             let section_data = if data.is_empty() {
                 alloc_bss(size, bss_bufs)
