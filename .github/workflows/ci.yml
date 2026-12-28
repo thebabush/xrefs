@@ -10,26 +10,21 @@ env:
 
 jobs:
   ci:
-    name: build · test · clippy (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: build · test · clippy
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
 
       # bad64 -> bad64-sys runs bindgen, which needs libclang.
-      # macOS runners provide it via the Xcode toolchain; Linux needs the package.
-      - name: Install libclang (Linux)
-        if: runner.os == 'Linux'
+      - name: Install libclang
         run: sudo apt-get update && sudo apt-get install -y libclang-dev
 
       - name: Install Rust (stable + clippy)
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: aarch64-apple-darwin
 
       - name: Cache cargo build
         uses: Swatinem/rust-cache@v2
@@ -42,3 +37,11 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Cross-build for macOS from Linux: checks that it compiles and links.
+      - name: Install cargo-zigbuild
+        timeout-minutes: 5
+        run: pip install --break-system-packages cargo-zigbuild==0.25.1 ziglang==0.17.1
+
+      - name: Cross-build (aarch64-apple-darwin)
+        run: cargo zigbuild --workspace --all-targets --target aarch64-apple-darwin
